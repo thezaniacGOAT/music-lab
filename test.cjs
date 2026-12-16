@@ -17,6 +17,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await page.click('[data-tab='+tab+']');
  assert(await page.isVisible('#'+tab));
  }
+
+ for(const id of ['explorerKeys','soundKeys']){
+ const keys=page.locator('#'+id+' .key');
+ assert.deepEqual(await keys.evaluateAll(ks=>ks.map(k=>+k.dataset.note)),Array.from({length:25},(_,i)=>48+i));
+ assert.equal(await keys.nth(12).textContent(),'C4');
+ }
+ await page.locator('#soundKeys .key').nth(12).hover();
+ await page.mouse.down();
+ await page.waitForFunction(()=>voices.has('mouse:60'));
+ await page.mouse.up();
  await page.keyboard.down('a');
  await page.waitForFunction(()=>voices.has('pc:60'));
  await page.keyboard.up('a');
@@ -36,6 +46,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.match(await page.innerText('#midiStatus'),/Connected/);
  await page.evaluate(()=>input.onmidimessage({data:[144,60,90]}));
  assert.equal(await page.evaluate(()=>voices.size),1);
+ assert.equal(await page.locator('#soundKeys .key').nth(12).evaluate(k=>k.classList.contains('flash')),true);
  await page.evaluate(()=>{input.state='disconnected';access.onstatechange({port:input})});
  assert.equal(await page.evaluate(()=>voices.size),0);
  assert(await page.isDisabled('#ports'));
