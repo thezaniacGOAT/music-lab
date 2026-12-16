@@ -56,6 +56,32 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await page.inputValue('#vibrato'),'80');
  assert.equal(await page.evaluate(()=>voices.size),0);
  assert.deepEqual(errors,[]);
+
+ assert.equal(await page.inputValue('#volume'),'50');
+ await page.waitForTimeout(450);
+ const peaks=await page.evaluate(async()=>{
+   const meter=ctx.createAnalyser();meter.fftSize=4096;master.connect(meter);
+   const data=new Float32Array(4096),peaks=[];
+   for(let i=0;i<8;i++){
+     input.onmidimessage({data:[153,36+i,85]});
+     if(!$('padRead').textContent.startsWith('Pad '+(i+1)+' ·'))throw Error('Pad '+(i+1));
+     await new Promise(r=>setTimeout(r,65));meter.getFloatTimeDomainData(data);
+     peaks.push(Math.max(...data.map(Math.abs)));
+     await new Promise(r=>setTimeout(r,290));
+   }
+   master.disconnect(meter);return peaks;
+ });
+ console.log('Pad peaks',peaks);assert(peaks.every(p=>p>.01));
+ for(let i=0;i<8;i++){
+   await page.evaluate(i=>input.onmidimessage({data:[176,24+i,64]}),i);
+   assert((await page.innerText('#knobRead')).startsWith('Knob '+(i+1)+' ·'));
+ }
+ assert.equal(await page.inputValue('#filter'),'64');
+ assert.equal(await page.inputValue('#vibrato'),'64');
+ assert.equal(await page.inputValue('#volume'),'50');
+ await page.evaluate(()=>input.onmidimessage({data:[176,26,0]}));
+ assert.equal(await page.inputValue('#volume'),'0');
+ assert.deepEqual(errors,[]);
  console.log('PASS: tabs, sound, keyboard, simulated MIDI selection, disconnect, reconnect, notes, pad, modulation and bend');
  }finally{await browser.close()}
 })();
